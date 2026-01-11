@@ -1,0 +1,324 @@
+{
+  "name": "LINE Weather Bot",
+  "nodes": [
+    {
+      "parameters": {
+        "path": "line-weather",
+        "httpMethod": "POST",
+        "responseMode": "lastNode"
+      },
+      "id": "webhook-line",
+      "name": "LINE Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [250, 300],
+      "webhookId": "line-weather"
+    },
+    {
+      "parameters": {
+        "functionCode": "// 行政區 Mapping 常數（方便維護與擴充）\nconst DISTRICT_MAPPING = {\n  // 中正區\n  '中正': '中正區',\n  '中正區': '中正區',\n  // 大同區\n  '大同': '大同區',\n  '大同區': '大同區',\n  // 中山區\n  '中山': '中山區',\n  '中山區': '中山區',\n  // 松山區\n  '松山': '松山區',\n  '松山區': '松山區',\n  // 大安區\n  '大安': '大安區',\n  '大安區': '大安區',\n  // 萬華區\n  '萬華': '萬華區',\n  '萬華區': '萬華區',\n  '艋舺': '萬華區',\n  // 信義區\n  '信義': '信義區',\n  '信義區': '信義區',\n  // 士林區\n  '士林': '士林區',\n  '士林區': '士林區',\n  // 北投區\n  '北投': '北投區',\n  '北投區': '北投區',\n  // 內湖區\n  '內湖': '內湖區',\n  '內湖區': '內湖區',\n  // 南港區\n  '南港': '南港區',\n  '南港區': '南港區',\n  // 文山區\n  '文山': '文山區',\n  '文山區': '文山區',\n  '木柵': '文山區',\n  '景美': '文山區'\n};\n\n// 取得 events（n8n webhook 可能將資料包在 body 中）\nconst events = $json.body?.events || $json.events || [];\n\n// 檢查是否有 events（LINE 驗證 webhook 時可能沒有 events）\nif (!Array.isArray(events) || events.length === 0) {\n  // LINE webhook 驗證請求，返回空結果讓驗證通過\n  return [{\n    replyToken: null,\n    location: null,\n    error: 'webhook_verification'\n  }];\n}\n\n// 解析 LINE 訊息\nconst event = events[0];\n\n// 檢查 event 是否存在\nif (!event) {\n  return [{\n    replyToken: null,\n    location: null,\n    error: 'no_event'\n  }];\n}\n\n// 只處理文字訊息\nif (event.type !== 'message' || event.message.type !== 'text') {\n  return [{\n    replyToken: event.replyToken || null,\n    location: null,\n    error: '目前只支援文字訊息'\n  }];\n}\n\nconst text = event.message.text.trim();\nlet location = null;\n\n// 遍歷 mapping 找出對應的行政區\n// 注意：中文不需要 toLowerCase，直接使用 includes 即可\nfor (const [keyword, district] of Object.entries(DISTRICT_MAPPING)) {\n  if (text.includes(keyword)) {\n    location = district;\n    break;\n  }\n}\n\nreturn [{\n  replyToken: event.replyToken,\n  location: location,\n  error: location ? null : '找不到對應的行政區'\n}];"
+      },
+      "id": "parse-location",
+      "name": "Parse Location",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [450, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "check-location",
+              "leftValue": "={{ $json.location }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "if-location-exists",
+      "name": "IF Location Exists",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [650, 300]
+    },
+    {
+      "parameters": {
+        "url": "https://opendata.cwa.gov.tw/api/v1/rest/datastore/F-D0047-089",
+        "method": "GET",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{$env.CWA_API_KEY}}"
+            }
+          ]
+        },
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "locationName",
+              "value": "={{$json.location}}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "weather-api",
+      "name": "Get Weather API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [850, 200]
+    },
+    {
+      "parameters": {
+        "functionCode": "// 檢查天氣資料是否存在（簡化版，先通過資料）\ntry {\n  if (!$json.records || !$json.records.Locations || !Array.isArray($json.records.Locations)) {\n    return [{ weatherSuccess: 'false' }];\n  }\n  \n  // 只要有 Locations 陣列就通過\n  if ($json.records.Locations.length > 0) {\n    return [{ ...$json, weatherSuccess: 'true' }];\n  }\n  \n  return [{ weatherSuccess: 'false' }];\n} catch (e) {\n  return [{ weatherSuccess: 'false' }];\n}"
+      },
+      "id": "check-weather-data",
+      "name": "Check Weather Data",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [1050, 200]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "check-weather-success",
+              "leftValue": "={{ String($json.weatherSuccess) }}",
+              "rightValue": "true",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "if-weather-success",
+      "name": "IF Weather Success",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1250, 200]
+    },
+    {
+      "parameters": {
+        "functionCode": "// 格式化天氣回覆（智能搜尋版本）\nconst replyToken = $node['Parse Location'].json.replyToken;\nconst queryDistrict = $node['Parse Location'].json.location; // 例如：\"士林區\"\n\nif (!replyToken) {\n  return [];\n}\n\ntry {\n  // 從所有 Locations 中搜尋包含查詢區名的資料\n  let location = null;\n  \n  // 遍歷所有 Locations\n  for (const loc of $json.records.Locations) {\n    if (!loc.Location || !Array.isArray(loc.Location)) continue;\n    \n    // 在這個 Location 陣列中搜尋\n    for (const district of loc.Location) {\n      const name = district.LocationName || '';\n      \n      // 檢查是否匹配（完全匹配或包含）\n      if (name === queryDistrict || name.includes(queryDistrict) || queryDistrict.includes(name.replace('臺北市', '').replace('台北市', ''))) {\n        location = district;\n        break;\n      }\n    }\n    \n    if (location) break;\n  }\n  \n  if (!location) {\n    return [{\n      replyToken: replyToken,\n      message: '❌ 找不到對應的天氣資料\\n\\n請確認行政區名稱是否正確。',\n      success: false\n    }];\n  }\n  \n  const locationName = location.LocationName || queryDistrict;\n  \n  // 取得天氣現象\n  const wxElement = location.WeatherElement.find(e => e.ElementName === '天氣現象');\n  const wx = wxElement && wxElement.Time && wxElement.Time[0] && wxElement.Time[0].ElementValue && wxElement.Time[0].ElementValue[0]\n    ? wxElement.Time[0].ElementValue[0].Weather \n    : '無資料';\n  \n  // 取得氣溫\n  const tempElement = location.WeatherElement.find(e => e.ElementName === '溫度');\n  const temp = tempElement && tempElement.Time && tempElement.Time[0] && tempElement.Time[0].ElementValue && tempElement.Time[0].ElementValue[0]\n    ? tempElement.Time[0].ElementValue[0].Temperature \n    : '無資料';\n  \n  return [{\n    replyToken: replyToken,\n    message: `📍 ${locationName}\\n🌤 天氣：${wx}\\n🌡 氣溫：${temp}°C`,\n    success: true\n  }];\n} catch (error) {\n  return [{\n    replyToken: replyToken,\n    message: '天氣資料格式錯誤，請稍後再試',\n    success: false\n  }];\n}"
+      },
+      "id": "format-reply",
+      "name": "Format Reply",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [1450, 100]
+    },
+    {
+      "parameters": {
+        "functionCode": "// 錯誤回覆：查不到行政區\n// 從 Parse Location 節點取得 replyToken\nconst replyToken = $node['Parse Location'].json.replyToken;\n\n// 如果沒有 replyToken（例如 webhook 驗證），不執行回覆\nif (!replyToken) {\n  return [];\n}\n\nreturn [{\n  replyToken: replyToken,\n  message: '❌ 找不到該行政區\\n\\n請輸入台北市的行政區名稱，例如：\\n• 士林\\n• 中正區\\n• 台北大安\\n• 內湖區'\n}];"
+      },
+      "id": "error-invalid-location",
+      "name": "Error: Invalid Location",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [850, 400]
+    },
+    {
+      "parameters": {
+        "functionCode": "// 錯誤回覆：天氣 API 失敗\n// 從 Parse Location 節點取得 replyToken\nconst replyToken = $node['Parse Location'].json.replyToken;\n\n// 如果沒有 replyToken（例如 webhook 驗證），不執行回覆\nif (!replyToken) {\n  return [];\n}\n\nreturn [{\n  replyToken: replyToken,\n  message: '❌ 查詢天氣資料失敗\\n\\n請稍後再試，或確認行政區名稱是否正確。'\n}];"
+      },
+      "id": "error-weather-api",
+      "name": "Error: Weather API",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [1250, 300]
+    },
+    {
+      "parameters": {
+        "url": "https://api.line.me/v2/bot/message/reply",
+        "method": "POST",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{'Bearer ' + $env.LINE_CHANNEL_ACCESS_TOKEN}}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "replyToken",
+              "value": "={{$json.replyToken}}"
+            },
+            {
+              "name": "messages[0][type]",
+              "value": "text"
+            },
+            {
+              "name": "messages[0][text]",
+              "value": "={{$json.message}}"
+            }
+          ]
+        },
+        "specifyBody": "keypair",
+        "options": {}
+      },
+      "id": "reply-line",
+      "name": "Reply LINE",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1450, 200]
+    }
+  ],
+  "connections": {
+    "LINE Webhook": {
+      "main": [
+        [
+          {
+            "node": "Parse Location",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Location": {
+      "main": [
+        [
+          {
+            "node": "IF Location Exists",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF Location Exists": {
+      "main": [
+        [
+          {
+            "node": "Get Weather API",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Error: Invalid Location",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Weather API": {
+      "main": [
+        [
+          {
+            "node": "Check Weather Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Weather Data": {
+      "main": [
+        [
+          {
+            "node": "IF Weather Success",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF Weather Success": {
+      "main": [
+        [
+          {
+            "node": "Format Reply",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Error: Weather API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Reply": {
+      "main": [
+        [
+          {
+            "node": "Reply LINE",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Error: Invalid Location": {
+      "main": [
+        [
+          {
+            "node": "Reply LINE",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Error: Weather API": {
+      "main": [
+        [
+          {
+            "node": "Reply LINE",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [],
+  "triggerCount": 0,
+  "updatedAt": "2025-01-11T08:00:00.000Z",
+  "versionId": "1"
+}
+

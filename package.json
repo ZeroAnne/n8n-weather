@@ -1,0 +1,21 @@
+{
+  "name": "line-weather-n8n-bot",
+  "version": "1.0.0",
+  "description": "LINE Weather Bot using n8n",
+  "scripts": {
+    "start": "node -r dotenv/config node_modules/n8n/bin/n8n start",
+    "start:tunnel": "node -r dotenv/config node_modules/n8n/bin/n8n start --tunnel"
+  },
+  "keywords": [
+    "n8n",
+    "line",
+    "weather",
+    "bot"
+  ],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "dotenv": "^17.2.3",
+    "n8n": "^1.0.0"
+  }
+}
