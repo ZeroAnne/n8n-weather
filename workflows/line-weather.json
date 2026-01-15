@@ -16,10 +16,10 @@
     },
     {
       "parameters": {
-        "functionCode": "// 行政區 Mapping 常數（方便維護與擴充）\nconst DISTRICT_MAPPING = {\n  // 中正區\n  '中正': '中正區',\n  '中正區': '中正區',\n  // 大同區\n  '大同': '大同區',\n  '大同區': '大同區',\n  // 中山區\n  '中山': '中山區',\n  '中山區': '中山區',\n  // 松山區\n  '松山': '松山區',\n  '松山區': '松山區',\n  // 大安區\n  '大安': '大安區',\n  '大安區': '大安區',\n  // 萬華區\n  '萬華': '萬華區',\n  '萬華區': '萬華區',\n  '艋舺': '萬華區',\n  // 信義區\n  '信義': '信義區',\n  '信義區': '信義區',\n  // 士林區\n  '士林': '士林區',\n  '士林區': '士林區',\n  // 北投區\n  '北投': '北投區',\n  '北投區': '北投區',\n  // 內湖區\n  '內湖': '內湖區',\n  '內湖區': '內湖區',\n  // 南港區\n  '南港': '南港區',\n  '南港區': '南港區',\n  // 文山區\n  '文山': '文山區',\n  '文山區': '文山區',\n  '木柵': '文山區',\n  '景美': '文山區'\n};\n\n// 取得 events（n8n webhook 可能將資料包在 body 中）\nconst events = $json.body?.events || $json.events || [];\n\n// 檢查是否有 events（LINE 驗證 webhook 時可能沒有 events）\nif (!Array.isArray(events) || events.length === 0) {\n  // LINE webhook 驗證請求，返回空結果讓驗證通過\n  return [{\n    replyToken: null,\n    location: null,\n    error: 'webhook_verification'\n  }];\n}\n\n// 解析 LINE 訊息\nconst event = events[0];\n\n// 檢查 event 是否存在\nif (!event) {\n  return [{\n    replyToken: null,\n    location: null,\n    error: 'no_event'\n  }];\n}\n\n// 只處理文字訊息\nif (event.type !== 'message' || event.message.type !== 'text') {\n  return [{\n    replyToken: event.replyToken || null,\n    location: null,\n    error: '目前只支援文字訊息'\n  }];\n}\n\nconst text = event.message.text.trim();\nlet location = null;\n\n// 遍歷 mapping 找出對應的行政區\n// 注意：中文不需要 toLowerCase，直接使用 includes 即可\nfor (const [keyword, district] of Object.entries(DISTRICT_MAPPING)) {\n  if (text.includes(keyword)) {\n    location = district;\n    break;\n  }\n}\n\nreturn [{\n  replyToken: event.replyToken,\n  location: location,\n  error: location ? null : '找不到對應的行政區'\n}];"
+        "functionCode": "// 全台灣縣市行政區 Mapping（Complete Taiwan Areas Mapping）\nconst TAIWAN_AREAS = {\n  '臺北市': {\n    apiCode: 'F-D0047-089',\n    districts: ['中正區', '大同區', '中山區', '松山區', '大安區', '萬華區', '信義區', '士林區', '北投區', '內湖區', '南港區', '文山區']\n  },\n  '新北市': {\n    apiCode: 'F-D0047-069',\n    districts: ['板橋區', '三重區', '中和區', '永和區', '新莊區', '土城區', '蘆洲區', '樹林區', '汐止區', '鶯歌區', '淡水區', '五股區', '泰山區', '林口區', '深坑區', '石碇區', '坪林區', '三芝區', '石門區', '八里區', '平溪區', '雙溪區', '貢寮區', '金山區', '萬里區', '烏來區', '新店區', '瑞芳區', '三峽區']\n  },\n  '桃園市': {\n    apiCode: 'F-D0047-005',\n    districts: ['桃園區', '中壢區', '平鎮區', '八德區', '楊梅區', '蘆竹區', '大溪區', '龍潭區', '龜山區', '大園區', '觀音區', '新屋區', '復興區']\n  },\n  '臺中市': {\n    apiCode: 'F-D0047-011',\n    districts: ['中區', '東區', '南區', '西區', '北區', '北屯區', '西屯區', '南屯區', '太平區', '大里區', '霧峰區', '烏日區', '豐原區', '后里區', '石岡區', '東勢區', '和平區', '新社區', '潭子區', '大雅區', '神岡區', '大肚區', '沙鹿區', '龍井區', '梧棲區', '清水區', '大甲區', '外埔區', '大安區']\n  },\n  '臺南市': {\n    apiCode: 'F-D0047-079',\n    districts: ['中西區', '東區', '南區', '北區', '安平區', '安南區', '永康區', '歸仁區', '新化區', '左鎮區', '玉井區', '楠西區', '南化區', '仁德區', '關廟區', '龍崎區', '官田區', '麻豆區', '佳里區', '西港區', '七股區', '將軍區', '學甲區', '北門區', '新營區', '後壁區', '白河區', '東山區', '六甲區', '下營區', '柳營區', '鹽水區', '善化區', '大內區', '山上區', '新市區', '安定區']\n  },\n  '高雄市': {\n    apiCode: 'F-D0047-067',\n    districts: ['楠梓區', '左營區', '鼓山區', '三民區', '鹽埕區', '前金區', '新興區', '苓雅區', '前鎮區', '小港區', '旗津區', '鳳山區', '大寮區', '鳥松區', '林園區', '仁武區', '大樹區', '大社區', '岡山區', '路竹區', '橋頭區', '梓官區', '彌陀區', '永安區', '燕巢區', '田寮區', '阿蓮區', '茄萣區', '湖內區', '旗山區', '美濃區', '內門區', '杉林區', '甲仙區', '六龜區', '茂林區', '桃源區', '那瑪夏區']\n  },\n  '基隆市': {\n    apiCode: 'F-D0047-049',\n    districts: ['中正區', '七堵區', '暖暖區', '仁愛區', '中山區', '安樂區', '信義區']\n  },\n  '新竹市': {\n    apiCode: 'F-D0047-053',\n    districts: ['東區', '北區', '香山區']\n  },\n  '嘉義市': {\n    apiCode: 'F-D0047-059',\n    districts: ['東區', '西區']\n  },\n  '新竹縣': {\n    apiCode: 'F-D0047-009',\n    districts: ['竹北市', '竹東鎮', '新埔鎮', '關西鎮', '湖口鄉', '新豐鄉', '峨眉鄉', '寶山鄉', '北埔鄉', '芎林鄉', '橫山鄉', '尖石鄉', '五峰鄉']\n  },\n  '苗栗縣': {\n    apiCode: 'F-D0047-013',\n    districts: ['苗栗市', '苑裡鎮', '通霄鎮', '竹南鎮', '頭份市', '後龍鎮', '卓蘭鎮', '大湖鄉', '公館鄉', '銅鑼鄉', '南庄鄉', '頭屋鄉', '三義鄉', '西湖鄉', '造橋鄉', '三灣鄉', '獅潭鄉', '泰安鄉']\n  },\n  '彰化縣': {\n    apiCode: 'F-D0047-015',\n    districts: ['彰化市', '鹿港鎮', '和美鎮', '線西鄉', '伸港鄉', '福興鄉', '秀水鄉', '花壇鄉', '芬園鄉', '大村鄉', '埔鹽鄉', '埔心鄉', '永靖鄉', '社頭鄉', '二水鄉', '北斗鎮', '二林鎮', '田中鎮', '埤頭鄉', '芳苑鄉', '大城鄉', '竹塘鄉', '溪州鄉', '溪湖鎮', '員林市', '田尾鄉']\n  },\n  '南投縣': {\n    apiCode: 'F-D0047-021',\n    districts: ['南投市', '埔里鎮', '草屯鎮', '竹山鎮', '集集鎮', '名間鄉', '鹿谷鄉', '中寮鄉', '魚池鄉', '國姓鄉', '水里鄉', '信義鄉', '仁愛鄉']\n  },\n  '雲林縣': {\n    apiCode: 'F-D0047-019',\n    districts: ['斗六市', '斗南鎮', '虎尾鎮', '西螺鎮', '土庫鎮', '北港鎮', '古坑鄉', '大埤鄉', '莿桐鄉', '林內鄉', '二崙鄉', '崙背鄉', '麥寮鄉', '東勢鄉', '褒忠鄉', '臺西鄉', '元長鄉', '四湖鄉', '口湖鄉', '水林鄉']\n  },\n  '嘉義縣': {\n    apiCode: 'F-D0047-029',\n    districts: ['太保市', '朴子市', '布袋鎮', '大林鎮', '民雄鄉', '溪口鄉', '新港鄉', '六腳鄉', '東石鄉', '義竹鄉', '鹿草鄉', '水上鄉', '中埔鄉', '竹崎鄉', '梅山鄉', '番路鄉', '大埔鄉', '阿里山鄉']\n  },\n  '屏東縣': {\n    apiCode: 'F-D0047-031',\n    districts: ['屏東市', '潮州鎮', '東港鎮', '恆春鎮', '萬丹鄉', '長治鄉', '麟洛鄉', '九如鄉', '里港鄉', '鹽埔鄉', '高樹鄉', '萬巒鄉', '內埔鄉', '竹田鄉', '新埤鄉', '枋寮鄉', '新園鄉', '崁頂鄉', '林邊鄉', '南州鄉', '佳冬鄉', '琉球鄉', '車城鄉', '滿州鄉', '枋山鄉', '三地門鄉', '霧臺鄉', '瑪家鄉', '泰武鄉', '來義鄉', '春日鄉', '獅子鄉', '牡丹鄉']\n  },\n  '宜蘭縣': {\n    apiCode: 'F-D0047-001',\n    districts: ['宜蘭市', '羅東鎮', '蘇澳鎮', '頭城鎮', '礁溪鄉', '壯圍鄉', '員山鄉', '冬山鄉', '五結鄉', '三星鄉', '大同鄉', '南澳鄉']\n  },\n  '花蓮縣': {\n    apiCode: 'F-D0047-041',\n    districts: ['花蓮市', '鳳林鎮', '玉里鎮', '新城鄉', '吉安鄉', '壽豐鄉', '光復鄉', '豐濱鄉', '瑞穗鄉', '富里鄉', '秀林鄉', '萬榮鄉', '卓溪鄉']\n  },\n  '臺東縣': {\n    apiCode: 'F-D0047-037',\n    districts: ['臺東市', '成功鎮', '關山鎮', '卑南鄉', '鹿野鄉', '池上鄉', '東河鄉', '長濱鄉', '太麻里鄉', '大武鄉', '綠島鄉', '海端鄉', '延平鄉', '金峰鄉', '達仁鄉', '蘭嶼鄉']\n  },\n  '澎湖縣': {\n    apiCode: 'F-D0047-045',\n    districts: ['馬公市', '湖西鄉', '白沙鄉', '西嶼鄉', '望安鄉', '七美鄉']\n  },\n  '金門縣': {\n    apiCode: 'F-D0047-035',\n    districts: ['金城鎮', '金湖鎮', '金沙鎮', '金寧鄉', '烈嶼鄉', '烏坵鄉']\n  },\n  '連江縣': {\n    apiCode: 'F-D0047-071',\n    districts: ['南竿鄉', '北竿鄉', '莒光鄉', '東引鄉']\n  }\n};\n\n// 取得 events（n8n webhook 可能將資料包在 body 中）\nconst events = $json.body?.events || $json.events || [];\n\n// 檢查是否有 events（LINE 驗證 webhook 時可能沒有 events）\nif (!Array.isArray(events) || events.length === 0) {\n  return [{\n    replyToken: null,\n    city: null,\n    district: null,\n    apiCode: null,\n    locationName: null,\n    error: 'webhook_verification'\n  }];\n}\n\nconst event = events[0];\nif (!event) {\n  return [{\n    replyToken: null,\n    city: null,\n    district: null,\n    apiCode: null,\n    locationName: null,\n    error: 'no_event'\n  }];\n}\n\n// 只處理文字訊息\nif (event.type !== 'message' || event.message.type !== 'text') {\n  return [{\n    replyToken: event.replyToken || null,\n    city: null,\n    district: null,\n    apiCode: null,\n    locationName: null,\n    error: '目前只支援文字訊息'\n  }];\n}\n\n// 正規化輸入文字（台/臺轉換）\nlet text = event.message.text.trim();\ntext = text.replace(/台/g, '臺');\n\n// 搜尋邏輯：遍歷所有縣市和行政區\nlet foundCity = null;\nlet foundDistrict = null;\nlet foundApiCode = null;\nconst matches = [];\n\nfor (const [city, data] of Object.entries(TAIWAN_AREAS)) {\n  for (const district of data.districts) {\n    // 移除「區」、「市」、「鎮」、「鄉」後的名稱\n    const districtName = district.replace(/[區市鎮鄉]$/, '');\n    const cityName = city.replace(/[市縣]$/, '');\n    \n    // 檢查是否匹配\n    // 1. 完整匹配：「臺北市士林區」\n    // 2. 縣市+區：「臺北士林」\n    // 3. 只有區名：「士林」\n    if (text.includes(city + district) || \n        text.includes(cityName + district) || \n        text.includes(city + districtName) ||\n        text.includes(cityName + districtName) ||\n        text === district ||\n        text === districtName) {\n      matches.push({\n        city: city,\n        district: district,\n        apiCode: data.apiCode\n      });\n    }\n  }\n}\n\n// 處理搜尋結果\nif (matches.length === 0) {\n  return [{\n    replyToken: event.replyToken,\n    city: null,\n    district: null,\n    apiCode: null,\n    locationName: null,\n    error: '找不到對應的行政區'\n  }];\n} else if (matches.length === 1) {\n  // 找到唯一匹配\n  const match = matches[0];\n  return [{\n    replyToken: event.replyToken,\n    city: match.city,\n    district: match.district,\n    apiCode: match.apiCode,\n    locationName: match.district,\n    fullName: match.city + match.district,\n    error: null\n  }];\n} else {\n  // 多個匹配（同名行政區）\n  const matchList = matches.map(m => `${m.city}${m.district}`).join('、');\n  return [{\n    replyToken: event.replyToken,\n    city: null,\n    district: null,\n    apiCode: null,\n    locationName: null,\n    error: `找到多個符合的行政區：${matchList}\\n\\n請輸入更完整的地名，例如：「臺北市士林區」`\n  }];\n}"
       },
       "id": "parse-location",
-      "name": "Parse Location",
+      "name": "Parse Taiwan Location",
       "type": "n8n-nodes-base.function",
       "typeVersion": 1,
       "position": [450, 300]
@@ -35,7 +35,7 @@
           "conditions": [
             {
               "id": "check-location",
-              "leftValue": "={{ $json.location }}",
+              "leftValue": "={{ $json.apiCode }}",
               "rightValue": "",
               "operator": {
                 "type": "string",
@@ -55,7 +55,7 @@
     },
     {
       "parameters": {
-        "url": "https://opendata.cwa.gov.tw/api/v1/rest/datastore/F-D0047-089",
+        "url": "={{\"https://opendata.cwa.gov.tw/api/v1/rest/datastore/\" + $json.apiCode}}",
         "method": "GET",
         "sendHeaders": true,
         "headerParameters": {
@@ -71,7 +71,7 @@
           "parameters": [
             {
               "name": "locationName",
-              "value": "={{$json.location}}"
+              "value": "={{$json.locationName}}"
             }
           ]
         },
@@ -124,7 +124,7 @@
     },
     {
       "parameters": {
-        "functionCode": "// 格式化天氣回覆（智能搜尋版本）\nconst replyToken = $node['Parse Location'].json.replyToken;\nconst queryDistrict = $node['Parse Location'].json.location; // 例如：\"士林區\"\n\nif (!replyToken) {\n  return [];\n}\n\ntry {\n  // 從所有 Locations 中搜尋包含查詢區名的資料\n  let location = null;\n  \n  // 遍歷所有 Locations\n  for (const loc of $json.records.Locations) {\n    if (!loc.Location || !Array.isArray(loc.Location)) continue;\n    \n    // 在這個 Location 陣列中搜尋\n    for (const district of loc.Location) {\n      const name = district.LocationName || '';\n      \n      // 檢查是否匹配（完全匹配或包含）\n      if (name === queryDistrict || name.includes(queryDistrict) || queryDistrict.includes(name.replace('臺北市', '').replace('台北市', ''))) {\n        location = district;\n        break;\n      }\n    }\n    \n    if (location) break;\n  }\n  \n  if (!location) {\n    return [{\n      replyToken: replyToken,\n      message: '❌ 找不到對應的天氣資料\\n\\n請確認行政區名稱是否正確。',\n      success: false\n    }];\n  }\n  \n  const locationName = location.LocationName || queryDistrict;\n  \n  // 取得天氣現象\n  const wxElement = location.WeatherElement.find(e => e.ElementName === '天氣現象');\n  const wx = wxElement && wxElement.Time && wxElement.Time[0] && wxElement.Time[0].ElementValue && wxElement.Time[0].ElementValue[0]\n    ? wxElement.Time[0].ElementValue[0].Weather \n    : '無資料';\n  \n  // 取得氣溫\n  const tempElement = location.WeatherElement.find(e => e.ElementName === '溫度');\n  const temp = tempElement && tempElement.Time && tempElement.Time[0] && tempElement.Time[0].ElementValue && tempElement.Time[0].ElementValue[0]\n    ? tempElement.Time[0].ElementValue[0].Temperature \n    : '無資料';\n  \n  return [{\n    replyToken: replyToken,\n    message: `📍 ${locationName}\\n🌤 天氣：${wx}\\n🌡 氣溫：${temp}°C`,\n    success: true\n  }];\n} catch (error) {\n  return [{\n    replyToken: replyToken,\n    message: '天氣資料格式錯誤，請稍後再試',\n    success: false\n  }];\n}"
+        "functionCode": "// 格式化天氣回覆（全台版本）\nconst replyToken = $node['Parse Taiwan Location'].json.replyToken;\nconst queryDistrict = $node['Parse Taiwan Location'].json.district; // 例如：\"士林區\"\nconst queryCity = $node['Parse Taiwan Location'].json.city; // 例如：\"臺北市\"\n\nif (!replyToken) {\n  return [];\n}\n\ntry {\n  // 從所有 Locations 中搜尋包含查詢區名的資料\n  let location = null;\n  \n  // 遍歷所有 Locations\n  for (const loc of $json.records.Locations) {\n    if (!loc.Location || !Array.isArray(loc.Location)) continue;\n    \n    // 在這個 Location 陣列中搜尋\n    for (const district of loc.Location) {\n      const name = district.LocationName || '';\n      \n      // 檢查是否匹配（完全匹配或包含）\n      if (name === queryDistrict || name.includes(queryDistrict) || queryDistrict.includes(name)) {\n        location = district;\n        break;\n      }\n    }\n    \n    if (location) break;\n  }\n  \n  if (!location) {\n    return [{\n      replyToken: replyToken,\n      message: '❌ 找不到對應的天氣資料\\n\\n請確認行政區名稱是否正確。',\n      success: false\n    }];\n  }\n  \n  const locationName = location.LocationName || queryDistrict;\n  const fullName = queryCity + queryDistrict;\n  \n  // 取得天氣現象\n  const wxElement = location.WeatherElement.find(e => e.ElementName === '天氣現象');\n  const wx = wxElement && wxElement.Time && wxElement.Time[0] && wxElement.Time[0].ElementValue && wxElement.Time[0].ElementValue[0]\n    ? wxElement.Time[0].ElementValue[0].Weather \n    : '無資料';\n  \n  // 取得氣溫\n  const tempElement = location.WeatherElement.find(e => e.ElementName === '溫度');\n  const temp = tempElement && tempElement.Time && tempElement.Time[0] && tempElement.Time[0].ElementValue && tempElement.Time[0].ElementValue[0]\n    ? tempElement.Time[0].ElementValue[0].Temperature \n    : '無資料';\n  \n  return [{\n    replyToken: replyToken,\n    message: `📍 ${fullName}\\n🌤 天氣：${wx}\\n🌡 氣溫：${temp}°C`,\n    success: true\n  }];\n} catch (error) {\n  return [{\n    replyToken: replyToken,\n    message: '天氣資料格式錯誤，請稍後再試',\n    success: false\n  }];\n}"
       },
       "id": "format-reply",
       "name": "Format Reply",
@@ -134,7 +134,7 @@
     },
     {
       "parameters": {
-        "functionCode": "// 錯誤回覆：查不到行政區\n// 從 Parse Location 節點取得 replyToken\nconst replyToken = $node['Parse Location'].json.replyToken;\n\n// 如果沒有 replyToken（例如 webhook 驗證），不執行回覆\nif (!replyToken) {\n  return [];\n}\n\nreturn [{\n  replyToken: replyToken,\n  message: '❌ 找不到該行政區\\n\\n請輸入台北市的行政區名稱，例如：\\n• 士林\\n• 中正區\\n• 台北大安\\n• 內湖區'\n}];"
+        "functionCode": "// 錯誤回覆：查不到行政區\n// 從 Parse Taiwan Location 節點取得 replyToken\nconst replyToken = $node['Parse Taiwan Location'].json.replyToken;\nconst error = $node['Parse Taiwan Location'].json.error;\n\n// 如果沒有 replyToken（例如 webhook 驗證），不執行回覆\nif (!replyToken) {\n  return [];\n}\n\n// 如果有自訂錯誤訊息（例如多個匹配），使用該訊息\nif (error && error !== '找不到對應的行政區') {\n  return [{\n    replyToken: replyToken,\n    message: error\n  }];\n}\n\nreturn [{\n  replyToken: replyToken,\n  message: '❌ 找不到該行政區\\n\\n請輸入完整的縣市和行政區名稱，例如：\\n• 台北士林\\n• 新北板橋\\n• 高雄左營\\n• 台中西屯區'\n}];"
       },
       "id": "error-invalid-location",
       "name": "Error: Invalid Location",
@@ -144,7 +144,7 @@
     },
     {
       "parameters": {
-        "functionCode": "// 錯誤回覆：天氣 API 失敗\n// 從 Parse Location 節點取得 replyToken\nconst replyToken = $node['Parse Location'].json.replyToken;\n\n// 如果沒有 replyToken（例如 webhook 驗證），不執行回覆\nif (!replyToken) {\n  return [];\n}\n\nreturn [{\n  replyToken: replyToken,\n  message: '❌ 查詢天氣資料失敗\\n\\n請稍後再試，或確認行政區名稱是否正確。'\n}];"
+        "functionCode": "// 錯誤回覆：天氣 API 失敗\n// 從 Parse Taiwan Location 節點取得 replyToken\nconst replyToken = $node['Parse Taiwan Location'].json.replyToken;\n\n// 如果沒有 replyToken（例如 webhook 驗證），不執行回覆\nif (!replyToken) {\n  return [];\n}\n\nreturn [{\n  replyToken: replyToken,\n  message: '❌ 查詢天氣資料失敗\\n\\n請稍後再試，或確認行政區名稱是否正確。'\n}];"
       },
       "id": "error-weather-api",
       "name": "Error: Weather API",
@@ -201,14 +201,14 @@
       "main": [
         [
           {
-            "node": "Parse Location",
+            "node": "Parse Taiwan Location",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Parse Location": {
+    "Parse Taiwan Location": {
       "main": [
         [
           {
@@ -321,4 +321,3 @@
   "updatedAt": "2025-01-11T08:00:00.000Z",
   "versionId": "1"
 }
-
